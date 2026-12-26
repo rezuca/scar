@@ -44,6 +44,8 @@ test-py:
 	python3 scar_packs.py
 	python3 scar_sim.py
 	python3 scar_hardening.py
+	python3 scar_taint.py
+	python3 scar_agent_hook.py
 	python3 scar_server.py --selftest
 	python3 scar_mcp.py --selftest
 

@@ -130,10 +130,10 @@ python3 scar_cli.py stats
 
 ```python
 from scar_gate import ScarGate
-from scar_packs import load_all_packs
+from scar_packs import apply_all_packs
 
 gate = ScarGate(ledger_path="scar_ledger.json")
-load_all_packs(gate)
+apply_all_packs(gate)
 
 why, scar = gate.evaluate(state="termux", action="upload_ext", prev_action="read_secret")
 if why.verdict == 0:
