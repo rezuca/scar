@@ -136,7 +136,7 @@ gate = ScarGate(ledger_path="scar_ledger.json")
 load_all_packs(gate)
 
 why, scar = gate.evaluate(state="termux", action="upload_ext", prev_action="read_secret")
-if not why.allowed:
+if why.verdict == 0:
     print(f"DENY rule={why.rule_type} key={why.matched_key} cause={why.cause}")
 ```
 
