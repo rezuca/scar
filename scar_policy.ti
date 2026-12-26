@@ -41,11 +41,22 @@ fn ti_policy_allows(cap_granted: int, scar_flag: int, estop_active: int) -> int 
     return 1
 }
 
-// Check if action_bit (0..30) is carved in void_mask (IR-safe arithmetic).
+// Check if action_bit (0..30) is carved in void_mask (pure int, zero division/float).
 fn scar_mask_has(void_mask: int, action_bit: int) -> int {
     if void_mask < 0 or action_bit < 0 or action_bit > 30 { return 0 }
-    let p = scar_pow2(action_bit)
-    return (void_mask / p) % 2
+    let mut rem = void_mask
+    let mut b = 30
+    while b >= action_bit {
+        let p = scar_pow2(b)
+        if rem >= p {
+            if b == action_bit {
+                return 1
+            }
+            rem = rem - p
+        }
+        b = b - 1
+    }
+    return 0
 }
 
 // Permanently carve action_bit into void_mask (idempotent).
