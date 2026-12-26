@@ -1,0 +1,17 @@
+# Compiled binaries & shared libraries
+libscar.so
+scar_ffi_test
+scar_file_test
+scar_adapter_test
+scar_sec_fast_test
+scar_bench
+*.o
+
+# Local runtime state
+*.bin
+*.wal
+*.shm
+*.tmp
+scar_node.json
+__pycache__/
+*.pyc

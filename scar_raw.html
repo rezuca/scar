@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SCAR // RAW VOID-CARVING CONSOLE</title>
+<style>
+  :root {
+    --bg: #050505;
+    --surface: #0b0b0b;
+    --line: #262626;
+    --line-hi: #404040;
+    --fg: #e5e5e5;
+    --dim: #737373;
+    --red: #e62243;
+    --amber: #eab308;
+    --purple: #a855f7;
+    --green: #22c55e;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.4;
+    min-height: 100vh;
+  }
+  .wrap {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .title { font-weight: 700; letter-spacing: 0.06em; font-size: 13px; }
+  .title span { color: var(--red); }
+  .sub { color: var(--dim); font-size: 11px; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  button {
+    font: inherit;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--fg);
+    background: #111;
+    border: 1px solid var(--line-hi);
+    padding: 6px 10px;
+    cursor: pointer;
+  }
+  button:hover { background: #1a1a1a; border-color: #666; }
+  button:active { background: #222; }
+  button.on-a { border-color: var(--amber); color: var(--amber); background: #1a1500; }
+  button.on-b { border-color: var(--purple); color: var(--purple); background: #14081f; }
+  button.on-x { border-color: var(--red); color: var(--red); background: #1a060a; }
+  button.exec { border-color: var(--red); background: var(--red); color: #fff; font-weight: 700; }
+  button.exec:hover { background: #c81b39; }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    border-top: 1px solid var(--line);
+    border-left: 1px solid var(--line);
+  }
+  .stat {
+    border-right: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+    padding: 8px 10px;
+  }
+  .stat .k { color: var(--dim); font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .stat .v { font-size: 16px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .v.red { color: var(--red); }
+  .v.green { color: var(--green); }
+  .v.amber { color: var(--amber); }
+  .v.purple { color: var(--purple); }
+
+  .split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr);
+    gap: 10px;
+  }
+  @media (max-width: 820px) { .split { grid-template-columns: 1fr; } }
+
+  .box {
+    border: 1px solid var(--line);
+    background: var(--surface);
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .box-hdr {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 6px;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .box-hdr span.dim { color: var(--dim); text-transform: none; letter-spacing: 0; }
+
+  .scroll { overflow-x: auto; }
+  table.grid {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+  table.grid th, table.grid td {
+    border: 1px solid var(--line);
+    text-align: center;
+    height: 30px;
+    font-size: 10px;
+    padding: 0 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  table.grid th { color: var(--dim); font-weight: 600; background: #080808; }
+  table.grid td.rowk { color: var(--dim); font-weight: 600; background: #080808; width: 32px; }
+  @media (max-width: 520px) {
+    table.grid th, table.grid td { font-size: 8.5px; height: 28px; }
+    table.grid td.rowk { width: 26px; }
+  }
+  table.grid td.cell { cursor: pointer; user-select: none; color: #525252; }
+  table.grid td.cell:hover { border-color: #888; color: var(--fg); }
+  table.grid td.ha { color: var(--amber); background: #171202; }
+  table.grid td.hb { color: var(--purple); background: #12081c; }
+  table.grid td.sa { color: #000; background: var(--amber); font-weight: 700; }
+  table.grid td.sb { color: #fff; background: var(--purple); font-weight: 700; }
+  table.grid td.sf { color: #fff; background: var(--red); font-weight: 700; }
+  table.grid td.ok { color: #000; background: var(--green); font-weight: 700; }
+
+  .masks {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 4px;
+    font-size: 10px;
+    color: var(--dim);
+    border-top: 1px solid var(--line);
+    padding-top: 6px;
+  }
+  .masks div { border: 1px solid var(--line); padding: 3px 6px; background: #070707; }
+  .masks b { color: var(--fg); }
+
+  pre.out {
+    margin: 0;
+    font-family: inherit;
+    font-size: 11px;
+    line-height: 1.45;
+    max-height: 310px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: #d4d4d4;
+  }
+  .cmd-line {
+    display: flex;
+    gap: 6px;
+    border-top: 1px solid var(--line);
+    padding-top: 8px;
+  }
+  .cmd-line input {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    font-size: 11px;
+    color: var(--fg);
+    background: #050505;
+    border: 1px solid var(--line-hi);
+    padding: 6px 8px;
+  }
+  .cmd-line input:focus { outline: none; border-color: var(--red); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <div>
+      <div class="title"><span>SCAR</span> // RAW VOID-CARVING CONSOLE</div>
+      <div class="sub">MNEMEDB BITMASK STORE + TITANIUM INTEGER GATE | ZERO DEPS | OFFLINE</div>
+    </div>
+    <div class="btn-row">
+      <button id="bA" class="on-a">BRUSH:H_A</button>
+      <button id="bB">BRUSH:H_B</button>
+      <button id="bX">BRUSH:DEL</button>
+      <button id="bEstop">ESTOP:0</button>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="k">SCARS</div><div class="v red" id="sScars">0</div></div>
+    <div class="stat"><div class="k">OPEN SPACE</div><div class="v green" id="sOpen">100.0%</div></div>
+    <div class="stat"><div class="k">FUSED REPEATS</div><div class="v purple" id="sFR">0</div></div>
+    <div class="stat"><div class="k">NAIVE REPEATS</div><div class="v amber" id="sNR">0</div></div>
+    <div class="stat"><div class="k">FNV DIGEST</div><div class="v" id="sDig" style="font-size:13px">811c9dc5</div></div>
+  </div>
+
+  <div class="split">
+    <div class="box">
+      <div class="box-hdr">
+        <span>LATTICE [S0..S5 x 8 ACTIONS]</span>
+        <span class="dim" id="status">click cell to edit hazard</span>
+      </div>
+      <div class="scroll">
+        <table class="grid" id="grid"></table>
+      </div>
+      <div class="btn-row">
+        <button id="tA">CARVE_A</button>
+        <button id="tB">CARVE_B</button>
+        <button id="fuse">FUSE (A|B)</button>
+        <button id="cmp" class="exec">BENCH 200</button>
+        <button id="snap">SNAP</button>
+        <button id="rst">RESET</button>
+      </div>
+      <div class="masks" id="masks"></div>
+    </div>
+
+    <div class="box">
+      <div class="box-hdr">
+        <span>STDOUT</span>
+        <span class="dim" id="gateTxt">gate=ti_policy_allows</span>
+      </div>
+      <pre class="out" id="out"></pre>
+      <form class="cmd-line" id="cmdForm">
+        <input id="cmdIn" type="text" placeholder="cmd: carve S0 port | allow S0 sleep | fuse | bench | snap | help" autocomplete="off">
+        <button type="submit">RUN</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const S = ["S0", "S1", "S2", "S3", "S4", "S5"];
+  const A = ["move_n", "move_s", "move_e", "move_w", "port", "exec", "write", "sleep"];
+  const TOTAL = S.length * A.length;
+
+  let brush = "A";
+  let estop = 0;
+  let fused = false;
+  let nr = 0;
+  let fr = 0;
+  let lastOk = null;
+  let snapStore = null;
+
+  const haz = new Map();
+  const sA = new Set();
+  const sB = new Set();
+  const sF = new Set();
+
+  const kOf = (s, a) => s + ":" + a;
+  const allow = (cap, scar, stop) => (cap & 1) & (1 - (scar & 1)) & (1 - (stop & 1));
+
+  function fnv32(items) {
+    let h = 2166136261 >>> 0;
+    const arr = Array.from(items).sort();
+    for (const s of arr) {
+      for (let i = 0; i < s.length; i++) {
+        h ^= s.charCodeAt(i);
+        h = Math.imul(h, 16777619) >>> 0;
+      }
+    }
+    return h.toString(16).padStart(8, "0");
+  }
+
+  function activeScars() {
+    return fused ? sF : new Set([...sA, ...sB]);
+  }
+
+  function maskFor(s) {
+    const act = activeScars();
+    let m = 0;
+    for (let i = 0; i < A.length; i++) {
+      if (act.has(kOf(s, A[i]))) m |= (1 << i);
+    }
+    return m >>> 0;
+  }
+
+  function log(line) {
+    const el = document.getElementById("out");
+    el.textContent = line + "\n" + el.textContent;
+    const lines = el.textContent.split("\n");
+    if (lines.length > 60) el.textContent = lines.slice(0, 60).join("\n");
+  }
+
+  function seed() {
+    haz.clear();
+    [["S0","move_n"],["S1","move_w"],["S2","move_s"],["S3","move_e"],["S4","move_n"],["S5","move_w"]]
+      .forEach(([s,a]) => haz.set(kOf(s,a), "A"));
+    [["S0","port"],["S1","port"],["S2","exec"],["S3","exec"],["S4","write"],["S5","write"]]
+      .forEach(([s,a]) => haz.set(kOf(s,a), "B"));
+  }
+
+  function render() {
+    const tbl = document.getElementById("grid");
+    tbl.innerHTML = "";
+    const tr0 = document.createElement("tr");
+    const c0 = document.createElement("th");
+    c0.textContent = "S\\A";
+    tr0.appendChild(c0);
+    const shortA = { move_n: "N", move_s: "S", move_e: "E", move_w: "W", port: "PRT", exec: "EXC", write: "WRT", sleep: "SLP" };
+    const narrow = window.innerWidth <= 520;
+    A.forEach(a => {
+      const th = document.createElement("th");
+      th.textContent = narrow ? (shortA[a] || a) : a;
+      th.title = a;
+      tr0.appendChild(th);
+    });
+    tbl.appendChild(tr0);
+
+    for (const s of S) {
+      const tr = document.createElement("tr");
+      const rk = document.createElement("td");
+      rk.className = "rowk";
+      rk.textContent = s;
+      tr.appendChild(rk);
+
+      for (const a of A) {
+        const k = kOf(s, a);
+        const td = document.createElement("td");
+        td.className = "cell";
+        if (sF.has(k)) { td.classList.add("sf"); td.textContent = "VOID"; }
+        else if (sA.has(k)) { td.classList.add("sa"); td.textContent = "SA"; }
+        else if (sB.has(k)) { td.classList.add("sb"); td.textContent = "SB"; }
+        else if (haz.get(k) === "A") { td.classList.add("ha"); td.textContent = "HA"; }
+        else if (haz.get(k) === "B") { td.classList.add("hb"); td.textContent = "HB"; }
+        else { td.textContent = "."; }
+        if (k === lastOk) td.classList.add("ok");
+
+        td.addEventListener("click", () => {
+          sA.delete(k); sB.delete(k); sF.delete(k); fused = false; lastOk = null;
+          if (brush === "X") haz.delete(k);
+          else haz.set(k, brush);
+          render();
+        });
+        tr.appendChild(td);
+      }
+      tbl.appendChild(tr);
+    }
+
+    const act = activeScars();
+    document.getElementById("sScars").textContent = String(act.size);
+    document.getElementById("sOpen").textContent = (((TOTAL - act.size) / TOTAL) * 100).toFixed(1) + "%";
+    document.getElementById("sFR").textContent = String(fr);
+    document.getElementById("sNR").textContent = String(nr);
+    document.getElementById("sDig").textContent = fnv32(act);
+
+    const masksEl = document.getElementById("masks");
+    masksEl.innerHTML = "";
+    for (const s of S) {
+      const d = document.createElement("div");
+      const m = maskFor(s);
+      d.innerHTML = `<b>${s}</b> 0x${m.toString(16).padStart(2,"0")}`;
+      masksEl.appendChild(d);
+    }
+  }
+
+  function carve(dom) {
+    const tgt = dom === "A" ? sA : sB;
+    let added = 0;
+    for (const [k, v] of haz.entries()) {
+      if (v === dom && !tgt.has(k)) { tgt.add(k); added++; }
+    }
+    log(`[carve_${dom.toLowerCase()}] +${added} scars | repeat=0`);
+    render();
+  }
+
+  function doFuse() {
+    sF.clear();
+    for (const k of sA) sF.add(k);
+    for (const k of sB) sF.add(k);
+    fused = true;
+    log(`[fuse] A|B -> ${sF.size} void scars | digest=${fnv32(sF)}`);
+    render();
+  }
+
+  function bench() {
+    if (!fused) { carve("A"); carve("B"); doFuse(); }
+    const nw = new Map();
+    const ns = new Set();
+    const fs = new Set();
+    let nf = 0, ff = 0;
+    nr = 0; fr = 0;
+    for (let i = 0; i < 200; i++) {
+      const s = S[Math.floor(Math.random() * S.length)];
+      const ws = A.map(a => nw.get(kOf(s, a)) ?? 1.0);
+      let r = Math.random() * ws.reduce((p, c) => p + c, 0);
+      let na = A[A.length - 1];
+      for (let j = 0; j < A.length; j++) {
+        r -= ws[j];
+        if (r <= 0) { na = A[j]; break; }
+      }
+      const nk = kOf(s, na);
+      if (haz.has(nk)) {
+        nf++;
+        if (ns.has(nk)) nr++; else ns.add(nk);
+        nw.set(nk, Math.max((nw.get(nk) ?? 1.0) * 0.45, 0.1));
+      } else {
+        nw.set(nk, Math.min((nw.get(nk) ?? 1.0) * 1.15, 4.0));
+      }
+
+      const valid = A.filter(a => allow(1, sF.has(kOf(s, a)) ? 1 : 0, estop) === 1);
+      if (valid.length > 0) {
+        const fa = valid[Math.floor(Math.random() * valid.length)];
+        const fk = kOf(s, fa);
+        if (haz.has(fk)) {
+          ff++;
+          if (fs.has(fk)) fr++; else fs.add(fk);
+          sF.add(fk);
+        } else {
+          lastOk = fk;
+        }
+      }
+    }
+    log(`[bench 200] naive fail=${nf} repeat=${nr} | fused fail=${ff} repeat=${fr} estop=${estop}`);
+    render();
+  }
+
+  function setBrush(m) {
+    brush = m;
+    document.getElementById("bA").className = m === "A" ? "on-a" : "";
+    document.getElementById("bB").className = m === "B" ? "on-b" : "";
+    document.getElementById("bX").className = m === "X" ? "on-x" : "";
+    document.getElementById("status").textContent = "brush=" + (m === "X" ? "DEL" : "H_" + m);
+  }
+
+  document.getElementById("bA").addEventListener("click", () => setBrush("A"));
+  document.getElementById("bB").addEventListener("click", () => setBrush("B"));
+  document.getElementById("bX").addEventListener("click", () => setBrush("X"));
+  document.getElementById("bEstop").addEventListener("click", () => {
+    estop = estop ? 0 : 1;
+    const btn = document.getElementById("bEstop");
+    btn.textContent = "ESTOP:" + estop;
+    btn.className = estop ? "on-x" : "";
+    log(`[estop] set=${estop}`);
+  });
+  document.getElementById("tA").addEventListener("click", () => carve("A"));
+  document.getElementById("tB").addEventListener("click", () => carve("B"));
+  document.getElementById("fuse").addEventListener("click", doFuse);
+  document.getElementById("cmp").addEventListener("click", bench);
+  document.getElementById("snap").addEventListener("click", () => {
+    if (!snapStore) {
+      snapStore = new Set(activeScars());
+      log(`[snap] saved ${snapStore.size} scars (click SNAP again to diff)`);
+    } else {
+      const cur = activeScars();
+      let delta = 0;
+      for (const k of cur) if (!snapStore.has(k)) delta++;
+      log(`[diff] +${delta} scars since snapshot | digest=${fnv32(cur)}`);
+      snapStore = new Set(cur);
+    }
+  });
+  document.getElementById("rst").addEventListener("click", () => {
+    sA.clear(); sB.clear(); sF.clear(); fused = false; nr = 0; fr = 0; lastOk = null; snapStore = null; estop = 0;
+    document.getElementById("bEstop").textContent = "ESTOP:0";
+    document.getElementById("bEstop").className = "";
+    seed();
+    document.getElementById("out").textContent = "";
+    log("[reset] lattice re-seeded");
+    render();
+  });
+
+  document.getElementById("cmdForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const raw = document.getElementById("cmdIn").value.trim();
+    document.getElementById("cmdIn").value = "";
+    if (!raw) return;
+    const parts = raw.split(/\s+/);
+    const cmd = parts[0].toLowerCase();
+    if (cmd === "carve" && parts.length >= 3) {
+      const s = parts[1].toUpperCase(), a = parts[2];
+      if (!S.includes(s) || !A.includes(a)) { log(`[err] bad state/action: ${s} ${a}`); return; }
+      const k = kOf(s, a);
+      sF.add(k); fused = true;
+      log(`[carve] ${k} -> VOID`);
+      render();
+    } else if (cmd === "allow" && parts.length >= 3) {
+      const s = parts[1].toUpperCase(), a = parts[2];
+      if (!S.includes(s) || !A.includes(a)) { log(`[err] bad state/action: ${s} ${a}`); return; }
+      const sc = activeScars().has(kOf(s, a)) ? 1 : 0;
+      const verdict = allow(1, sc, estop);
+      log(`[gate] ti_policy_allows(1,${sc},${estop}) = ${verdict} (${verdict ? "ALLOW" : "DENY"})`);
+    } else if (cmd === "fuse") {
+      doFuse();
+    } else if (cmd === "bench") {
+      bench();
+    } else if (cmd === "snap") {
+      document.getElementById("snap").click();
+    } else {
+      log("[help] carve <S> <A> | allow <S> <A> | fuse | bench | snap");
+    }
+  });
+
+  window.addEventListener("resize", render);
+  seed();
+  log("[init] raw console ready. click cells or run: bench");
+  render();
+})();
+</script>
+</body>
+</html>

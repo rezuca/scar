@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="Scar Logo">
+  <rect width="1024" height="1024" fill="#050505"/>
+  <!-- Upper monolith half -->
+  <polygon points="300,264 760,264 760,724" fill="#ffffff"/>
+  <!-- Crimson razor edge along lower bevel of the carved void -->
+  <polygon points="264,284 264,300 724,760 740,760" fill="#e62243"/>
+  <!-- Lower monolith half -->
+  <polygon points="264,300 264,760 724,760" fill="#ffffff"/>
+</svg>

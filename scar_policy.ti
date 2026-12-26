@@ -1,0 +1,111 @@
+// scar_policy.ti — Freestanding Scar void-carving policy kernel (zero libc, IR-safe)
+// Matches Titanium conventions from std_cap.ti / std_bitset.ti.
+// Strictly integer-only: 1 = ALLOW, 0 = DENY.
+
+fn scar_cause_none() -> int {
+    return 0
+}
+
+fn scar_cause_physics() -> int {
+    return 1
+}
+
+fn scar_cause_resource() -> int {
+    return 2
+}
+
+fn scar_cause_policy() -> int {
+    return 3
+}
+
+fn scar_cause_estop() -> int {
+    return 4
+}
+
+fn scar_pow2(bit: int) -> int {
+    if bit <= 0 { return 1 }
+    let mut p = 1
+    let mut i = 0
+    while i < bit {
+        p = p * 2
+        i = i + 1
+    }
+    return p
+}
+
+// Core deterministic capability + scar + E-stop gate.
+fn ti_policy_allows(cap_granted: int, scar_flag: int, estop_active: int) -> int {
+    if cap_granted != 1 { return 0 }
+    if scar_flag != 0 { return 0 }
+    if estop_active != 0 { return 0 }
+    return 1
+}
+
+// Check if action_bit (0..30) is carved in void_mask (IR-safe arithmetic).
+fn scar_mask_has(void_mask: int, action_bit: int) -> int {
+    if void_mask < 0 or action_bit < 0 or action_bit > 30 { return 0 }
+    let p = scar_pow2(action_bit)
+    return (void_mask / p) % 2
+}
+
+// Permanently carve action_bit into void_mask (idempotent).
+fn scar_mask_carve(void_mask: int, action_bit: int) -> int {
+    if action_bit < 0 or action_bit > 30 { return void_mask }
+    if scar_mask_has(void_mask, action_bit) == 1 {
+        return void_mask
+    }
+    return void_mask + scar_pow2(action_bit)
+}
+
+// Lossless Mind Fusion: intersect surviving open space = union of carved voids.
+fn scar_fuse_masks(mask_a: int, mask_b: int) -> int {
+    let mut out = 0
+    let mut i = 0
+    while i <= 30 {
+        if scar_mask_has(mask_a, i) == 1 or scar_mask_has(mask_b, i) == 1 {
+            out = out + scar_pow2(i)
+        }
+        i = i + 1
+    }
+    return out
+}
+
+// Count surviving open actions in [0..width-1].
+fn scar_surviving_count(void_mask: int, width: int) -> int {
+    let mut open = 0
+    let mut i = 0
+    while i < width {
+        if scar_mask_has(void_mask, i) == 0 {
+            open = open + 1
+        }
+        i = i + 1
+    }
+    return open
+}
+
+// Severity priority for retention under tight RAM.
+fn scar_priority(cause_code: int, is_permanent: int) -> int {
+    let mut bonus = 0
+    if is_permanent == 1 {
+        bonus = 10
+    }
+    return cause_code + bonus
+}
+
+// Self-test returning 1 if all Scar invariants hold, 0 otherwise.
+fn ti_scar_selftest() -> int {
+    if ti_policy_allows(1, 0, 0) != 1 { return 0 }
+    if ti_policy_allows(1, 1, 0) != 0 { return 0 }
+    if ti_policy_allows(0, 0, 0) != 0 { return 0 }
+    if ti_policy_allows(1, 0, 1) != 0 { return 0 }
+
+    let a = scar_mask_carve(0, 2)
+    let b = scar_mask_carve(0, 5)
+    let fused = scar_fuse_masks(a, b)
+    if scar_mask_has(fused, 2) != 1 { return 0 }
+    if scar_mask_has(fused, 5) != 1 { return 0 }
+    if scar_mask_has(fused, 3) != 0 { return 0 }
+    if scar_surviving_count(fused, 8) != 6 { return 0 }
+
+    return 1
+}
