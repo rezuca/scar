@@ -1,12 +1,28 @@
 CC = gcc
 CFLAGS = -std=c11 -Wall -Wextra -Werror -O2
 
+UNAME_S := $(shell uname -s 2>/dev/null || echo Unknown)
+ifeq ($(UNAME_S),Darwin)
+  LIBEXT = dylib
+  SHFLAGS = -dynamiclib -fPIC
+else ifneq (,$(findstring MINGW,$(UNAME_S)))
+  LIBEXT = dll
+  SHFLAGS = -shared
+else ifneq (,$(findstring MSYS,$(UNAME_S)))
+  LIBEXT = dll
+  SHFLAGS = -shared
+else
+  LIBEXT = so
+  SHFLAGS = -fPIC -shared
+endif
+LIBSCAR = libscar.$(LIBEXT)
+
 .PHONY: all shared test test-c test-py test-native bench fuzz crash clean
 
 all: shared test
 
 shared:
-	$(CC) $(CFLAGS) -fPIC -shared scar_ffi.c scar_file.c scar_sec_fast.c -o libscar.so
+	$(CC) $(CFLAGS) $(SHFLAGS) scar_ffi.c scar_file.c scar_sec_fast.c -o $(LIBSCAR)
 
 test: test-c test-py test-native
 
@@ -50,4 +66,4 @@ test-py:
 	python3 scar_mcp.py --selftest
 
 clean:
-	rm -f scar_ffi_test scar_file_test scar_adapter_test scar_sec_fast_test scar_crash_test scar_fuzz_test scar_bench libscar.so
+	rm -f scar_ffi_test scar_file_test scar_adapter_test scar_sec_fast_test scar_crash_test scar_fuzz_test scar_bench libscar.so libscar.dylib libscar.dll

@@ -24,7 +24,18 @@ CAUSE_ESTOP = 4
 class ScarNative:
     def __init__(self, lib_path: Optional[str] = None) -> None:
         if lib_path is None:
-            lib_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "libscar.so")
+            base = os.path.dirname(os.path.abspath(__file__))
+            import sys
+            if sys.platform == "win32":
+                candidates = ("libscar.dll", "scar.dll", "libscar.so")
+            elif sys.platform == "darwin":
+                candidates = ("libscar.dylib", "libscar.so")
+            else:
+                candidates = ("libscar.so", "libscar.dylib", "libscar.dll")
+            lib_path = next(
+                (os.path.join(base, name) for name in candidates if os.path.exists(os.path.join(base, name))),
+                os.path.join(base, candidates[0]),
+            )
         self.lib = ctypes.CDLL(lib_path)
 
         self.lib.mneme_scar_reset.argtypes = []

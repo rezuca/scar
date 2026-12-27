@@ -1,14 +1,39 @@
+#ifndef _WIN32
 #define _POSIX_C_SOURCE 200809L
+#endif
 
 #include "scar_file.h"
 #include "scar_ffi.h"
 
-#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <io.h>
+#include <windows.h>
+static void scar_fd_sync(int fd) {
+    if (fd >= 0) {
+        _commit(fd);
+    }
+}
+static int scar_atomic_replace(const char *tmp_path, const char *path) {
+    return MoveFileExA(tmp_path, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) ? 0 : -1;
+}
+#else
+#include <fcntl.h>
 #include <sys/mman.h>
 #include <unistd.h>
+static void scar_fd_sync(int fd) {
+    if (fd >= 0) {
+        fsync(fd);
+    }
+}
+static int scar_atomic_replace(const char *tmp_path, const char *path) {
+    return rename(tmp_path, path);
+}
+#endif
 
 /* Sized to hold header + SCAR_MAX_ENTRIES records without heap growth */
 #define SCAR_BIN_BUF_CAP (256 * 1024)
@@ -36,16 +61,18 @@ int scar_file_save(const char *path) {
     }
     size_t written = fwrite(buf, 1, bin_len, fp);
     int ferr = fflush(fp);
+#ifdef _WIN32
+    int fd = _fileno(fp);
+#else
     int fd = fileno(fp);
-    if (fd >= 0) {
-        fsync(fd);
-    }
+#endif
+    scar_fd_sync(fd);
     fclose(fp);
     if (written != bin_len || ferr != 0) {
         remove(tmp_path);
         return -4;
     }
-    if (rename(tmp_path, path) != 0) {
+    if (scar_atomic_replace(tmp_path, path) != 0) {
         remove(tmp_path);
         return -5;
     }
@@ -83,10 +110,12 @@ int scar_wal_append(const char *wal_path, const char *prev_action,
     }
     fprintf(fp, "%s\t%s\t%s\t%d\t%d\t%s\n", pa, state, action, cause_code, permanent ? 1 : 0, nt);
     fflush(fp);
+#ifdef _WIN32
+    int fd = _fileno(fp);
+#else
     int fd = fileno(fp);
-    if (fd >= 0) {
-        fsync(fd);
-    }
+#endif
+    scar_fd_sync(fd);
     fclose(fp);
     return 0;
 }
@@ -126,6 +155,39 @@ int scar_wal_replay(const char *wal_path) {
     return replayed;
 }
 
+#ifdef _WIN32
+void *scar_shm_map(const char *path, size_t size) {
+    if (path == NULL || size == 0) {
+        return NULL;
+    }
+    HANDLE fh = CreateFileA(
+        path, GENERIC_READ | GENERIC_WRITE,
+        FILE_SHARE_READ | FILE_SHARE_WRITE,
+        NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL
+    );
+    if (fh == INVALID_HANDLE_VALUE) {
+        return NULL;
+    }
+    DWORD size_hi = (DWORD)(((unsigned long long)size) >> 32);
+    DWORD size_lo = (DWORD)(size & 0xFFFFFFFFULL);
+    HANDLE mh = CreateFileMappingA(fh, NULL, PAGE_READWRITE, size_hi, size_lo, NULL);
+    CloseHandle(fh);
+    if (mh == NULL) {
+        return NULL;
+    }
+    void *ptr = MapViewOfFile(mh, FILE_MAP_ALL_ACCESS, 0, 0, size);
+    CloseHandle(mh);
+    return ptr;
+}
+
+int scar_shm_unmap(void *ptr, size_t size) {
+    if (ptr == NULL || size == 0) {
+        return -1;
+    }
+    FlushViewOfFile(ptr, size);
+    return UnmapViewOfFile(ptr) ? 0 : -1;
+}
+#else
 void *scar_shm_map(const char *path, size_t size) {
     if (path == NULL || size == 0) {
         return NULL;
@@ -150,10 +212,15 @@ int scar_shm_unmap(void *ptr, size_t size) {
     msync(ptr, size, MS_SYNC);
     return munmap(ptr, size);
 }
+#endif
 
 #ifdef SCAR_FILE_SELFTEST
 int main(void) {
     const char *td = getenv("TMPDIR");
+#ifdef _WIN32
+    if (td == NULL || td[0] == '\0') td = getenv("TEMP");
+    if (td == NULL || td[0] == '\0') td = getenv("TMP");
+#endif
     if (td == NULL || td[0] == '\0') {
         td = ".";
     }
@@ -192,7 +259,7 @@ int main(void) {
         return 1;
     }
 
-    /* 3. Zero-copy shared mmap() region */
+    /* 3. Zero-copy shared memory region */
     uint64_t *shared_mask = (uint64_t *)scar_shm_map(shm_path, 4096);
     if (shared_mask == NULL) {
         fprintf(stderr, "FAIL: scar_shm_map\n");
@@ -203,7 +270,7 @@ int main(void) {
 
     uint64_t *reopen_mask = (uint64_t *)scar_shm_map(shm_path, 4096);
     if (reopen_mask == NULL || reopen_mask[0] != ((1ULL << 3) | (1ULL << 6))) {
-        fprintf(stderr, "FAIL: mmap persistence mismatch\n");
+        fprintf(stderr, "FAIL: shm persistence mismatch\n");
         return 1;
     }
     scar_shm_unmap(reopen_mask, 4096);
